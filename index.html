@@ -304,3 +304,178 @@ function renderShop() {
     const owned = state.ownedClothes.has(c.id), eq = state.equippedClothes === c.id;
     cg.appendChild(makeCard(c.name, c.desc, eq ? 'Надето' : owned ? 'Надеть' : '🪙 ' + c.price, owned, !owned && state.coins < c.price, eq, function() {
       if (owned) state.equippedClothes = c.id;
+else if (state.coins >= c.price) { state.coins -= c.price; state.ownedClothes.add(c.id); state.equippedClothes = c.id; playSound('coin'); }
+updateUI(); renderShop();
+}));
+});
+furnitureCatalog.forEach(function(fu) {
+const owned = state.ownedFurniture.has(fu.id);
+fug.appendChild(makeCard(fu.name, fu.desc, owned ? 'Куплено' : '🪙 ' + fu.price, owned, owned || state.coins < fu.price, owned, function() {
+if (!owned && state.coins >= fu.price) { state.coins -= fu.price; state.ownedFurniture.add(fu.id); playSound('coin'); updateUI(); renderShop(); }
+}));
+});
+}
+
+document.getElementById('btn-shop').onclick = function() { renderShop(); shopModal.style.display = 'flex'; };
+document.getElementById('close-shop').onclick = function() { shopModal.style.display = 'none'; };
+
+function bindDpad(id, dir) {
+const el = document.getElementById(id);
+const start = function(e) { e.preventDefault(); keys[dir] = true; anim.tail = 1; };
+const end = function(e) { e.preventDefault(); keys[dir] = false; };
+el.addEventListener('pointerdown', start); el.addEventListener('pointerup', end);
+el.addEventListener('pointerleave', end); el.addEventListener('pointercancel', end);
+}
+bindDpad('btn-up', 'up'); bindDpad('btn-down', 'down'); bindDpad('btn-left', 'left'); bindDpad('btn-right', 'right');
+
+canvas.addEventListener('pointerdown', function(e) {
+if (state.dead) return;
+const rect = canvas.getBoundingClientRect();
+const x = e.clientX - rect.left, y = e.clientY - rect.top;
+const dx = x - canvas.width * state.pugX, dy = y - canvas.height * state.pugY;
+if (Math.hypot(dx, dy) < 125) {
+state.coins += 2; state.happy = Math.min(100, state.happy + 2); anim.blush = 1; anim.tail = 1;
+if (dy < -35 && Math.abs(dx) > 32) { anim.ear = 1; playSound('ear'); addParticle(x, y, '💖 Ушко! +2🪙'); }
+else if (Math.abs(dx) > 40 && dy >= -20 && dy <= 35) { anim.cheek = 1; playSound('cheek'); addParticle(x, y, '🥰 Жмяк! +2🪙'); }
+else { anim.squash = 1; playSound('bark'); addParticle(x, y, '🐾 Гав! +2🪙'); }
+updateUI();
+}
+});
+
+function drawRoom() {
+const w = canvas.width, h = canvas.height;
+ctx.fillStyle = '#FFF8E7'; ctx.fillRect(0, 0, w, h * 0.66);
+ctx.fillStyle = '#D7CCC8'; ctx.fillRect(0, h * 0.64, w, h * 0.02);
+ctx.fillStyle = '#C8A98E'; ctx.fillRect(0, h * 0.66, w, h * 0.34);
+
+const winW = 126, winH = 145, winX = w * 0.5 - winW / 2, winY = h * 0.21;
+ctx.fillStyle = weathers.at(state.weatherIdx).sky; ctx.fillRect(winX, winY, winW, winH);
+ctx.strokeStyle = '#8D6E63'; ctx.lineWidth = 7; ctx.strokeRect(winX, winY, winW, winH);
+ctx.beginPath(); ctx.moveTo(winX + winW / 2, winY); ctx.lineTo(winX + winW / 2, winY + winH);
+ctx.moveTo(winX, winY + winH / 2); ctx.lineTo(winX + winW, winY + winH / 2); ctx.stroke();
+
+if (state.ownedFurniture.has('lamp')) {
+ctx.fillStyle = '#5D4037'; ctx.fillRect(w * 0.14, h * 0.36, 6, h * 0.3);
+ctx.fillStyle = '#FFE082'; ctx.beginPath(); ctx.moveTo(w * 0.08, h * 0.38); ctx.lineTo(w * 0.21, h * 0.38); ctx.lineTo(w * 0.18, h * 0.28); ctx.lineTo(w * 0.11, h * 0.28); ctx.closePath(); ctx.fill();
+}
+if (state.ownedFurniture.has('plant')) {
+ctx.fillStyle = '#D84315'; ctx.fillRect(w * 0.8, h * 0.58, 34, 36);
+ctx.fillStyle = '#43A047'; ctx.beginPath(); ctx.arc(w * 0.8 + 17, h * 0.55, 24, 0, Math.PI * 2); ctx.fill();
+}
+if (state.ownedFurniture.has('toybox')) {
+ctx.fillStyle = '#FFB300'; ctx.fillRect(w * 0.08, h * 0.66, 52, 32);
+ctx.fillStyle = '#E53935'; ctx.beginPath(); ctx.arc(w * 0.08 + 16, h * 0.65, 10, 0, Math.PI * 2); ctx.fill();
+}
+
+if (state.ownedFurniture.has('bed')) {
+ctx.fillStyle = '#EF5350'; ctx.beginPath(); ctx.ellipse(w * 0.5, h * 0.74, 135, 42, 0, 0, Math.PI * 2); ctx.fill();
+ctx.fillStyle = '#FFCDD2'; ctx.beginPath(); ctx.ellipse(w * 0.5, h * 0.74, 110, 28, 0, 0, Math.PI * 2); ctx.fill();
+} else {
+ctx.fillStyle = '#FFE0B2'; ctx.beginPath(); ctx.ellipse(w * 0.5, h * 0.74, 120, 32, 0, 0, Math.PI * 2); ctx.fill();
+}
+
+const mx = w * 0.8, my = h * 0.77;
+ctx.fillStyle = '#1E88E5'; ctx.beginPath(); ctx.moveTo(mx - 28, my + 10); ctx.lineTo(mx + 28, my + 10); ctx.lineTo(mx + 22, my - 8); ctx.lineTo(mx - 22, my - 8); ctx.closePath(); ctx.fill();
+if (state.bowlFood) {
+ctx.fillStyle = state.bowlFood.color; ctx.beginPath(); ctx.ellipse(mx, my - 8, 20, 8, 0, 0, Math.PI * 2); ctx.fill();
+}
+}
+
+function drawOutdoor() {
+const w = canvas.width, h = canvas.height, cur = weathers.at(state.weatherIdx);
+ctx.fillStyle = cur.sky; ctx.fillRect(0, 0, w, h * 0.55);
+ctx.fillStyle = cur.ground; ctx.fillRect(0, h * 0.55, w, h * 0.45);
+ctx.fillStyle = '#FFCC80'; ctx.fillRect(w * 0.72, h * 0.42, 75, 65);
+ctx.fillStyle = '#D84315'; ctx.beginPath(); ctx.moveTo(w * 0.7, h * 0.42); ctx.lineTo(w * 0.72 + 37.5, h * 0.33); ctx.lineTo(w * 0.72 + 80, h * 0.42); ctx.closePath(); ctx.fill();
+ctx.fillStyle = '#6D4C41'; ctx.fillRect(w * 0.14, h * 0.38, 22, h * 0.2);
+ctx.fillStyle = cur.coldRate === 1 ? '#ECEFF1' : cur.coldRate === 0.35 ? '#FFB74D' : '#43A047';
+ctx.beginPath(); ctx.arc(w * 0.14 + 11, h * 0.35, 48, 0, Math.PI * 2); ctx.fill();
+
+if (cur.coldRate >= 0.65) {
+ctx.fillStyle = cur.coldRate === 1 ? '#FFFFFF' : '#90CAF9';
+snow.forEach(function(s) {
+s.y += cur.coldRate === 1 ? s.s : s.s * 4.5;
+if (s.y > h) { s.y = 0; s.x = Math.random() * w; }
+ctx.beginPath();
+if (cur.coldRate === 1) ctx.arc(s.x % w, s.y, s.r, 0, Math.PI * 2);
+else ctx.rect(s.x % w, s.y, 2, 10);
+ctx.fill();
+});
+}
+}
+
+function drawPug() {
+if (state.outdoor) {
+const spd = 0.006;
+if (keys.up) state.pugY = Math.max(0.52, state.pugY - spd);
+if (keys.down) state.pugY = Math.min(0.76, state.pugY + spd);
+if (keys.left) state.pugX = Math.max(0.16, state.pugX - spd);
+if (keys.right) state.pugX = Math.min(0.84, state.pugX + spd);
+}
+const cx = canvas.width * state.pugX, cy = canvas.height * state.pugY;
+anim.time += 0.06;
+const breath = Math.sin(anim.time) * 2.5;
+const sx = 1 + anim.squash * 0.12 - anim.cheek * 0.05;
+const sy = 1 - anim.squash * 0.12 + anim.cheek * 0.05;
+anim.squash *= 0.85; anim.ear *= 0.88; anim.cheek *= 0.85; anim.blush *= 0.92; anim.tail *= 0.9;
+
+ctx.save(); ctx.translate(cx, cy + breath); ctx.scale(sx, sy);
+ctx.fillStyle = 'rgba(0,0,0,0.18)'; ctx.beginPath(); ctx.ellipse(0, 95, 68, 16, 0, 0, Math.PI * 2); ctx.fill();
+const wag = Math.sin(anim.tail * 22) * 5;
+ctx.strokeStyle = '#D7B889'; ctx.lineWidth = 11; ctx.beginPath(); ctx.arc(54, 42 + wag, 15, 0, Math.PI * 1.6); ctx.stroke();
+ctx.fillStyle = '#E6C79C'; ctx.beginPath(); ctx.ellipse(0, 46, 58, 50, 0, 0, Math.PI * 2); ctx.fill();
+
+const cl = clothesCatalog.find(function(c) { return c.id === state.equippedClothes; });
+if (cl && cl.color && cl.id !== 'scarf') {
+ctx.fillStyle = cl.color; ctx.beginPath(); ctx.ellipse(0, 48, 60, 46, 0, 0, Math.PI * 2); ctx.fill();
+}
+ctx.fillStyle = '#DFBE91'; ctx.beginPath(); ctx.ellipse(-26, 88, 16, 12, 0, 0, Math.PI * 2); ctx.ellipse(26, 88, 16, 12, 0, 0, Math.PI * 2); ctx.fill();
+if (cl && cl.id === 'scarf') { ctx.fillStyle = cl.color; ctx.fillRect(-46, 2, 92, 18); ctx.fillRect(18, 14, 16, 35); }
+
+const headY = -32, ch = anim.cheek * 13, chY = anim.cheek * 5;
+ctx.fillStyle = '#E6C79C'; ctx.beginPath(); ctx.ellipse(0, headY, 64 + ch, 54 - chY, 0, 0, Math.PI * 2); ctx.fill();
+ctx.strokeStyle = '#B89668'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(0, headY - 20, 24, Math.PI * 1.15, Math.PI * 1.85); ctx.stroke();
+
+const ew = Math.sin(anim.ear * 20) * 0.25;
+ctx.fillStyle = '#3E2723';
+ctx.save(); ctx.translate(-52, headY - 32); ctx.rotate(-0.3 + ew); ctx.beginPath(); ctx.ellipse(-9, 20, 18, 30, 0.2, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+ctx.save(); ctx.translate(52, headY - 32); ctx.rotate(0.3 - ew); ctx.beginPath(); ctx.ellipse(9, 20, 18, 30, -0.2, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+
+ctx.fillStyle = '#3E2723'; ctx.beginPath(); ctx.ellipse(0, headY + 13, 35 + ch * 0.5, 26, 0, 0, Math.PI * 2); ctx.fill();
+ctx.fillStyle = '#1A1A1A'; ctx.beginPath(); ctx.arc(-30, headY - 2, 12, 0, Math.PI * 2); ctx.arc(30, headY - 2, 12, 0, Math.PI * 2); ctx.fill();
+ctx.fillStyle = '#FFFFFF'; ctx.beginPath(); ctx.arc(-34, headY - 6, 4, 0, Math.PI * 2); ctx.arc(26, headY - 6, 4, 0, Math.PI * 2); ctx.fill();
+if (anim.blush > 0.05) {
+ctx.fillStyle = 'rgba(255,82,82,' + (anim.blush * 0.55) + ')';
+ctx.beginPath(); ctx.ellipse(-44, headY + 13, 11, 6, 0, 0, Math.PI * 2); ctx.ellipse(44, headY + 13, 11, 6, 0, 0, Math.PI * 2); ctx.fill();
+}
+ctx.fillStyle = '#111'; ctx.beginPath(); ctx.ellipse(0, headY + 6, 10, 6.5, 0, 0, Math.PI * 2); ctx.fill();
+ctx.fillStyle = '#FF6F91'; ctx.fillRect(-7, headY + 20, 14, 12);
+ctx.restore();
+}
+
+function drawParticles() {
+particles.forEach(function(p) {
+p.y -= 1.5; p.life -= 0.025;
+if (p.life <= 0) { particles.delete(p); return; }
+ctx.save(); ctx.globalAlpha = p.life; ctx.font = 'bold 17px sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = '#222'; ctx.fillText(p.txt, p.x, p.y); ctx.restore();
+});
+}
+
+function loop() {
+ctx.clearRect(0, 0, canvas.width, canvas.height);
+if (state.outdoor) drawOutdoor(); else drawRoom();
+drawPug(); drawParticles();
+requestAnimationFrame(loop);
+}
+
+document.getElementById('restart-btn').onclick = function() {
+state = {
+coins: 60, hunger: 85, happy: 85, warmth: 100, outdoor: false, weatherIdx: 0,
+bowlFood: foodCatalog.at(1), equippedClothes: 'none', ownedClothes: new Set(new Array('none')),
+ownedFurniture: new Set(), pugX: 0.5, pugY: 0.62, dead: false
+};
+document.getElementById('game-over').style.display = 'none';
+updateUI();
+};
+
+resize(); updateUI(); loop();
