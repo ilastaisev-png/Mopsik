@@ -46,7 +46,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none}
 <canvas id="c"></canvas>
 <div id="top">
   <div class="row"><div class="badge">🪙 <span id="cn">60</span></div><div class="badge" id="wb">☀️ Лето (+25°C)</div></div>
-  <div class="row">
+  <div class="row" id="bars-row">
     <div class="bar-box"><div class="bar-lbl"><span>🍗 Сытость</span><span id="ht">85%</span></div><div class="bar-bg"><div class="bar-fill" id="hb" style="width:85%;background:#FF9800"></div></div></div>
     <div class="bar-box"><div class="bar-lbl"><span>❤️ Радость</span><span id="pt">85%</span></div><div class="bar-bg"><div class="bar-fill" id="pb" style="width:85%;background:#E91E63"></div></div></div>
     <div class="bar-box"><div class="bar-lbl"><span>🌡️ Тепло</span><span id="wt">100%</span></div><div class="bar-bg"><div class="bar-fill" id="wb2" style="width:100%;background:#03A9F4"></div></div></div>
@@ -57,6 +57,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none}
 <div id="bot">
   <button class="btn" id="loc"><span id="li">🌳</span><span id="lt">На улицу</span></button>
   <button class="btn" id="fd"><span>🍖</span><span id="ft">Покормить</span></button>
+  <button class="btn" id="gm"><span>🎮</span><span id="gt">Играть</span></button>
   <button class="btn" id="sh"><span>🛍️</span><span>Магазин</span></button>
 </div>
 <div id="shop"><div id="shop-in">
@@ -67,8 +68,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none}
 </div></div>
 <div id="over"><h1 style="color:#81D4FA">❄️ Мопс замёрз...</h1><p style="color:#ddd;line-height:1.5;margin-bottom:20px">Зимой на улице очень холодно! Купи тёплый свитер или пуховик в магазине перед зимней прогулкой.</p><button id="rs" style="background:#4CAF50;color:#fff;border:none;padding:14px 28px;border-radius:16px;font-size:17px;font-weight:700">Начать заново</button></div>
 </div>
-<script>
-const c = document.getElementById('c');
+  const c = document.getElementById('c');
 const x = c.getContext('2d');
 const box = document.getElementById('box');
 
@@ -91,6 +91,7 @@ function snd(t) {
     else if (t === 'bark') { o.type = 'sawtooth'; o.frequency.setValueAtTime(380, n); o.frequency.exponentialRampToValueAtTime(190, n + 0.12); }
     else if (t === 'eat') { o.type = 'triangle'; o.frequency.setValueAtTime(260, n); o.frequency.setValueAtTime(390, n + 0.09); }
     else if (t === 'bird') { o.type = 'sine'; o.frequency.setValueAtTime(2100, n); o.frequency.exponentialRampToValueAtTime(2800, n + 0.07); o.frequency.exponentialRampToValueAtTime(2200, n + 0.14); }
+    else if (t === 'bad') { o.type = 'sawtooth'; o.frequency.setValueAtTime(150, n); o.frequency.linearRampToValueAtTime(80, n + 0.2); }
     else { o.type = 'sine'; o.frequency.setValueAtTime(880, n); o.frequency.setValueAtTime(1250, n + 0.06); }
     g.gain.setValueAtTime(t === 'bird' ? 0.05 : 0.16, n);
     g.gain.exponentialRampToValueAtTime(0.005, n + 0.18);
@@ -127,11 +128,346 @@ const weath = new Array(
   { n: '❄️ Зима (-16°C)', s: '#CFD8DC', g: '#ECEFF1', r: 1.0 }
 );
 
-let st = { cn: 60, hu: 85, ha: 85, wa: 100, out: false, wi: 0, bowl: foods.at(1), eq: 'none', ownC: new Set(new Array('none')), ownF: new Set(), px: 0.5, py: 0.62, dead: false };
+let saved = null;
+try { saved = JSON.parse(localStorage.getItem('mopsSave3')); } catch (e) {}
+
+let st = {
+  cn: saved ? saved.cn : 60,
+  hu: saved ? saved.hu : 85,
+  ha: saved ? saved.ha : 85,
+  wa: saved ? saved.wa : 100,
+  out: false,
+  wi: saved ? saved.wi : 0,
+  bowl: saved ? saved.bowl : foods.at(1),
+  eq: saved ? saved.eq : 'none',
+  ownC: new Set(saved && saved.ownC ? saved.ownC : new Array('none')),
+  ownF: new Set(saved && saved.ownF ? saved.ownF : new Array()),
+  px: 0.5,
+  py: 0.62,
+  dead: false
+};
+
+function save() {
+  try {
+    localStorage.setItem('mopsSave3', JSON.stringify({
+      cn: st.cn, hu: st.hu, ha: st.ha, wa: st.wa, wi: st.wi,
+      bowl: st.bowl, eq: st.eq,
+      ownC: Array.from(st.ownC),
+      ownF: Array.from(st.ownF)
+    }));
+  } catch (e) {}
+}
+
 let an = { sq: 0, ea: 0, ch: 0, bl: 0, tl: 0, t: 0 };
 let pts = new Set(), ks = { u: 0, d: 0, l: 0, r: 0 }, snw = new Set();
 for (let i = 0; i < 45; i++) snw.add({ x: Math.random() * 480, y: Math.random() * 900, r: 2 + Math.random() * 3, s: 1.3 + Math.random() * 2 });
 
+let mini = { on: false, x: 0.5, items: new Set(), tick: 0 };
+let ball = { x: 85, y: 0, vy: 0 };
+
 function ui() {
   document.getElementById('cn').textContent = Math.floor(st.cn);
   document.getElementById('ht').textContent = Math.round(st.hu) + '%';
+  document.getElementById('hb').style.width = st.hu + '%';
+  document.getElementById('pt').textContent = Math.round(st.ha) + '%';
+  document.getElementById('pb').style.width = st.ha + '%';
+  document.getElementById('wt').textContent = Math.round(st.wa) + '%';
+  document.getElementById('wb2').style.width = st.wa + '%';
+  document.getElementById('wb').textContent = weath.at(st.wi).n;
+  document.getElementById('li').textContent = st.out ? '🏠' : '🌳';
+  document.getElementById('lt').textContent = st.out ? 'Домой' : 'На улицу';
+  document.getElementById('gt').textContent = mini.on ? 'Стоп' : 'Играть';
+  document.getElementById('dpad').style.display = (st.out && !mini.on) ? 'block' : 'none';
+  document.getElementById('ft').textContent = st.bowl ? 'Покормить' : 'Миска пуста';
+  save();
+}
+
+document.getElementById('wb').onclick = function() { if (!mini.on) { st.wi = (st.wi + 1) % 4; ui(); } };
+setInterval(function() { if (!st.dead && !mini.on) { st.wi = (st.wi + 1) % 4; ui(); } }, 25000);
+setInterval(function() {
+  if (st.dead || mini.on) return;
+  st.hu = Math.max(0, st.hu - 0.45);
+  st.ha = Math.max(0, st.ha - 0.3);
+  const w = weath.at(st.wi), cl = clothes.find(function(item) { return item.id === st.eq; }) || clothes.at(0);
+  if (st.out) {
+    const f = Math.max(0, w.r - cl.w);
+    st.wa = f > 0 ? Math.max(0, st.wa - f * 3.2) : Math.min(100, st.wa + 1.5);
+    if (Math.random() < 0.22 && w.r < 1) snd('bird');
+  } else {
+    st.wa = Math.min(100, st.wa + 4);
+    if (st.ownF.has('toy')) st.ha = Math.min(100, st.ha + 0.2);
+  }
+  if (st.wa <= 0) { st.dead = true; document.getElementById('over').style.display = 'flex'; }
+  ui();
+}, 1000);
+
+document.getElementById('loc').onclick = function() {
+  if (mini.on) return;
+  st.out = !st.out; st.px = 0.5; st.py = 0.62;
+  document.getElementById('hint').textContent = st.out ? 'Гуляй стрелками! Следи за теплом!' : 'Тапай мопса, гладь за ушком, жмякай щёчки или нажми на мячик!';
+  ui();
+};
+
+document.getElementById('gm').onclick = function() {
+  mini.on = !mini.on;
+  mini.x = 0.5;
+  mini.items.clear();
+  document.getElementById('bars-row').style.display = mini.on ? 'none' : 'flex';
+  document.getElementById('hint').textContent = mini.on ? 'Води пальцем! Лови 🦴 (+2🪙) и 🪙 (+5🪙), избегай 🌶️!' : 'Тапай мопса, гладь за ушком или жмякай щёчки!';
+  if (!mini.on) st.ha = Math.min(100, st.ha + 12);
+  ui();
+};
+
+document.getElementById('fd').onclick = function() {
+  if (mini.on) return;
+  if (st.out) { document.getElementById('hint').textContent = 'Миска с едой стоит дома!'; return; }
+  if (!st.bowl) { document.getElementById('hint').textContent = 'В миске пусто! Купи еду в магазине.'; return; }
+  st.hu = Math.min(100, st.hu + st.bowl.s);
+  st.ha = Math.min(100, st.ha + 6);
+  pts.add({ x: c.width * st.px, y: c.height * st.py - 60, t: '😋 +' + st.bowl.s + '%', l: 1 });
+  st.bowl = null; an.sq = 1; an.tl = 1; snd('eat'); ui();
+};
+
+function mkCard(t, d, bt, ow, dis, eq, fn) {
+  const v = document.createElement('div');
+  v.className = 'card' + (eq ? ' eq' : '');
+  const titleEl = document.createElement('b');
+  titleEl.textContent = t;
+  const descEl = document.createElement('small');
+  descEl.style.color = '#666';
+  descEl.textContent = d;
+  const b = document.createElement('button');
+  b.className = 'bb' + (ow ? ' own' : '');
+  b.textContent = bt;
+  b.disabled = dis;
+  b.onclick = fn;
+  v.appendChild(titleEl);
+  v.appendChild(descEl);
+  v.appendChild(b);
+  return v;
+}
+
+function shop() {
+  const fg = document.getElementById('fg'), cg = document.getElementById('cg'), mg = document.getElementById('mg');
+  fg.innerHTML = ''; cg.innerHTML = ''; mg.innerHTML = '';
+  foods.forEach(function(f) {
+    fg.appendChild(mkCard(f.n, f.d, st.bowl ? 'Миска полна' : '🪙 ' + f.p, false, st.cn < f.p || !!st.bowl, false, function() {
+      if (st.cn >= f.p && !st.bowl) { st.cn -= f.p; st.bowl = f; snd('coin'); ui(); shop(); }
+    }));
+  });
+  clothes.forEach(function(cl) {
+    const ow = st.ownC.has(cl.id), eq = st.eq === cl.id;
+    cg.appendChild(mkCard(cl.n, cl.d, eq ? 'Надето' : ow ? 'Надеть' : '🪙 ' + cl.p, ow, !ow && st.cn < cl.p, eq, function() {
+      if (ow) st.eq = cl.id;
+      else if (st.cn >= cl.p) { st.cn -= cl.p; st.ownC.add(cl.id); st.eq = cl.id; snd('coin'); }
+      ui(); shop();
+    }));
+  });
+  furn.forEach(function(fu) {
+    const ow = st.ownF.has(fu.id);
+    mg.appendChild(mkCard(fu.n, fu.d, ow ? 'Куплено' : '🪙 ' + fu.p, ow, ow || st.cn < fu.p, ow, function() {
+      if (!ow && st.cn >= fu.p) { st.cn -= fu.p; st.ownF.add(fu.id); snd('coin'); ui(); shop(); }
+    }));
+  });
+}
+
+document.getElementById('sh').onclick = function() { if (!mini.on) { shop(); document.getElementById('shop').style.display = 'flex'; } };
+document.getElementById('cl').onclick = function() { document.getElementById('shop').style.display = 'none'; };
+
+new Array('u', 'd', 'l', 'r').forEach(function(k) {
+  const e = document.getElementById(k);
+  e.onpointerdown = function(v) { v.preventDefault(); ks[k] = 1; an.tl = 1; };
+  e.onpointerup = e.onpointerleave = e.onpointercancel = function() { ks[k] = 0; };
+});
+
+c.onpointermove = function(e) {
+  if (mini.on) {
+    const rc = c.getBoundingClientRect();
+    mini.x = Math.max(0.15, Math.min(0.85, (e.clientX - rc.left) / c.width));
+  }
+};
+
+c.onpointerdown = function(e) {
+  if (st.dead) return;
+  const rc = c.getBoundingClientRect(), px = e.clientX - rc.left, py = e.clientY - rc.top;
+  if (mini.on) {
+   
+<script>
+  function drawPug(px, py, scale) {
+  an.t += 0.06;
+  const br = Math.sin(an.t) * 2.5;
+  const sx = (1 + an.sq * 0.12 - an.ch * 0.05) * scale;
+  const sy = (1 - an.sq * 0.12 + an.ch * 0.05) * scale;
+  an.sq *= 0.85; an.ea *= 0.88; an.ch *= 0.85; an.bl *= 0.92; an.tl *= 0.9;
+
+  x.save();
+  x.translate(px, py + br);
+  x.scale(sx, sy);
+
+  x.fillStyle = 'rgba(0,0,0,0.18)'; x.beginPath(); x.ellipse(0, 95, 68, 16, 0, 0, Math.PI * 2); x.fill();
+  x.strokeStyle = '#D7B889'; x.lineWidth = 11; x.beginPath(); x.arc(54, 42 + Math.sin(an.tl * 22) * 5, 15, 0, Math.PI * 1.6); x.stroke();
+  x.fillStyle = '#E6C79C'; x.beginPath(); x.ellipse(0, 46, 58, 50, 0, 0, Math.PI * 2); x.fill();
+
+  const cl = clothes.find(function(item) { return item.id === st.eq; });
+  if (cl && cl.c && cl.id !== 'scarf') {
+    x.fillStyle = cl.c; x.beginPath(); x.ellipse(0, 48, 60, 46, 0, 0, Math.PI * 2); x.fill();
+  }
+
+  x.fillStyle = '#DFBE91'; x.beginPath(); x.ellipse(-26, 88, 16, 12, 0, 0, Math.PI * 2); x.ellipse(26, 88, 16, 12, 0, 0, Math.PI * 2); x.fill();
+  if (cl && cl.id === 'scarf') {
+    x.fillStyle = cl.c; x.fillRect(-46, 2, 92, 18); x.fillRect(18, 14, 16, 35);
+  }
+
+  const hy = -32, ce = an.ch * 13, cyMod = an.ch * 5;
+  x.fillStyle = '#E6C79C'; x.beginPath(); x.ellipse(0, hy, 64 + ce, 54 - cyMod, 0, 0, Math.PI * 2); x.fill();
+  x.strokeStyle = '#B89668'; x.lineWidth = 3; x.beginPath(); x.arc(0, hy - 20, 24, Math.PI * 1.15, Math.PI * 1.85); x.stroke();
+
+  const ew = Math.sin(an.ea * 20) * 0.25;
+  x.fillStyle = '#3E2723';
+  x.save(); x.translate(-52, hy - 32); x.rotate(-0.3 + ew); x.beginPath(); x.ellipse(-9, 20, 18, 30, 0.2, 0, Math.PI * 2); x.fill(); x.restore();
+  x.save(); x.translate(52, hy - 32); x.rotate(0.3 - ew); x.beginPath(); x.ellipse(9, 20, 18, 30, -0.2, 0, Math.PI * 2); x.fill(); x.restore();
+
+  x.fillStyle = '#3E2723'; x.beginPath(); x.ellipse(0, hy + 13, 35 + ce * 0.5, 26, 0, 0, Math.PI * 2); x.fill();
+  x.fillStyle = '#1A1A1A'; x.beginPath(); x.arc(-30, hy - 2, 12, 0, Math.PI * 2); x.arc(30, hy - 2, 12, 0, Math.PI * 2); x.fill();
+  x.fillStyle = '#FFFFFF'; x.beginPath(); x.arc(-34, hy - 6, 4, 0, Math.PI * 2); x.arc(26, hy - 6, 4, 0, Math.PI * 2); x.fill();
+  if (an.bl > 0.05) {
+    x.fillStyle = 'rgba(255,82,82,' + (an.bl * 0.55) + ')';
+    x.beginPath(); x.ellipse(-44, hy + 13, 11, 6, 0, 0, Math.PI * 2); x.ellipse(44, hy + 13, 11, 6, 0, 0, Math.PI * 2); x.fill();
+  }
+  x.fillStyle = '#111'; x.beginPath(); x.ellipse(0, hy + 6, 10, 6.5, 0, 0, Math.PI * 2); x.fill();
+  x.fillStyle = '#FF6F91'; x.fillRect(-7, hy + 20, 14, 12);
+  x.restore();
+}
+
+function loop() {
+  const w = c.width, h = c.height, cw = weath.at(st.wi);
+  x.clearRect(0, 0, w, h);
+
+  if (mini.on) {
+    x.fillStyle = '#E1F5FE'; x.fillRect(0, 0, w, h * 0.78);
+    x.fillStyle = '#81C784'; x.fillRect(0, h * 0.78, w, h * 0.22);
+
+    mini.tick++;
+    if (mini.tick > 36) {
+      mini.tick = 0;
+      const rnd = Math.random();
+      const tp = rnd < 0.6 ? 'bone' : rnd < 0.85 ? 'coin' : 'bad';
+      mini.items.add({
+        x: 35 + Math.random() * (w - 70),
+        y: 120,
+        tp: tp,
+        ico: tp === 'bone' ? '🦴' : tp === 'coin' ? '🪙' : '🌶️',
+        spd: 4 + Math.random() * 2.5
+      });
+    }
+
+    const py = h * 0.74, px = w * mini.x;
+    x.font = '32px sans-serif';
+    x.textAlign = 'center';
+
+    mini.items.forEach(function(it) {
+      it.y += it.spd;
+      x.fillText(it.ico, it.x, it.y);
+      if (Math.hypot(it.x - px, it.y - py) < 62) {
+        if (it.tp === 'bone') { st.cn += 2; an.sq = 1; snd('eat'); pts.add({ x: it.x, y: it.y, t: '+2🪙', l: 1 }); }
+        else if (it.tp === 'coin') { st.cn += 5; an.sq = 1; snd('coin'); pts.add({ x: it.x, y: it.y, t: '+5🪙', l: 1 }); }
+        else { st.cn = Math.max(0, st.cn - 3); snd('bad'); pts.add({ x: it.x, y: it.y, t: '🔥 -3🪙', l: 1 }); }
+        ui();
+        mini.items.delete(it);
+      } else if (it.y > h) {
+        mini.items.delete(it);
+      }
+    });
+
+    drawPug(px, py, 0.74);
+  } else if (!st.out) {
+    x.fillStyle = '#FFF8E7'; x.fillRect(0, 0, w, h * 0.66);
+    x.fillStyle = '#D7CCC8'; x.fillRect(0, h * 0.64, w, h * 0.02);
+    x.fillStyle = '#C8A98E'; x.fillRect(0, h * 0.66, w, h * 0.34);
+
+    const wx = w * 0.5 - 63, wy = h * 0.21;
+    x.fillStyle = cw.s; x.fillRect(wx, wy, 126, 145);
+    x.strokeStyle = '#8D6E63'; x.lineWidth = 7; x.strokeRect(wx, wy, 126, 145);
+    x.beginPath(); x.moveTo(wx + 63, wy); x.lineTo(wx + 63, wy + 145);
+    x.moveTo(wx, wy + 72); x.lineTo(wx + 126, wy + 72); x.stroke();
+
+    if (st.ownF.has('lamp')) {
+      x.fillStyle = '#5D4037'; x.fillRect(w * 0.14, h * 0.36, 6, h * 0.3);
+      x.fillStyle = '#FFE082'; x.beginPath(); x.moveTo(w * 0.08, h * 0.38); x.lineTo(w * 0.21, h * 0.38); x.lineTo(w * 0.18, h * 0.28); x.lineTo(w * 0.11, h * 0.28); x.closePath(); x.fill();
+    }
+    if (st.ownF.has('plant')) {
+      x.fillStyle = '#D84315'; x.fillRect(w * 0.8, h * 0.58, 34, 36);
+      x.fillStyle = '#43A047'; x.beginPath(); x.arc(w * 0.8 + 17, h * 0.55, 24, 0, Math.PI * 2); x.fill();
+    }
+    if (st.ownF.has('toy')) {
+      x.fillStyle = '#FFB300'; x.fillRect(w * 0.08, h * 0.66, 52, 32);
+      x.fillStyle = '#E53935'; x.beginPath(); x.arc(w * 0.08 + 16, h * 0.65, 10, 0, Math.PI * 2); x.fill();
+    }
+
+    if (st.ownF.has('bed')) {
+      x.fillStyle = '#EF5350'; x.beginPath(); x.ellipse(w * 0.5, h * 0.74, 135, 42, 0, 0, Math.PI * 2); x.fill();
+      x.fillStyle = '#FFCDD2'; x.beginPath(); x.ellipse(w * 0.5, h * 0.74, 110, 28, 0, 0, Math.PI * 2); x.fill();
+    } else {
+      x.fillStyle = '#FFE0B2'; x.beginPath(); x.ellipse(w * 0.5, h * 0.74, 120, 32, 0, 0, Math.PI * 2); x.fill();
+    }
+
+    // Пищащий мячик слева
+    ball.y += ball.vy;
+    if (ball.y < 0) ball.vy += 0.8;
+    else { ball.y = 0; ball.vy = 0; }
+    x.fillStyle = '#FFEB3B'; x.beginPath(); x.arc(w * 0.22, h * 0.75 + ball.y, 17, 0, Math.PI * 2); x.fill();
+    x.strokeStyle = '#FBC02D'; x.lineWidth = 3; x.stroke();
+
+    // Миска справа
+    const mx = w * 0.8, my = h * 0.77;
+    x.fillStyle = '#1E88E5'; x.beginPath(); x.moveTo(mx - 28, my + 10); x.lineTo(mx + 28, my + 10); x.lineTo(mx + 22, my - 8); x.lineTo(mx - 22, my - 8); x.closePath(); x.fill();
+    if (st.bowl) { x.fillStyle = st.bowl.c; x.beginPath(); x.ellipse(mx, my - 8, 20, 8, 0, 0, Math.PI * 2); x.fill(); }
+
+    drawPug(w * st.px, h * st.py, 1);
+  } else {
+    x.fillStyle = cw.s; x.fillRect(0, 0, w, h * 0.55);
+    x.fillStyle = cw.g; x.fillRect(0, h * 0.55, w, h * 0.45);
+    x.fillStyle = '#FFCC80'; x.fillRect(w * 0.72, h * 0.42, 75, 65);
+    x.fillStyle = '#D84315'; x.beginPath(); x.moveTo(w * 0.7, h * 0.42); x.lineTo(w * 0.72 + 37.5, h * 0.33); x.lineTo(w * 0.72 + 80, h * 0.42); x.closePath(); x.fill();
+    x.fillStyle = '#6D4C41'; x.fillRect(w * 0.14, h * 0.38, 22, h * 0.2);
+    x.fillStyle = cw.r === 1 ? '#ECEFF1' : cw.r === 0.35 ? '#FFB74D' : '#43A047';
+    x.beginPath(); x.arc(w * 0.14 + 11, h * 0.35, 48, 0, Math.PI * 2); x.fill();
+
+    if (cw.r >= 0.65) {
+      x.fillStyle = cw.r === 1 ? '#FFF' : '#90CAF9';
+      snw.forEach(function(s) {
+        s.y += cw.r === 1 ? s.s : s.s * 4.5;
+        if (s.y > h) { s.y = 0; s.x = Math.random() * w; }
+        x.beginPath();
+        if (cw.r === 1) x.arc(s.x % w, s.y, s.r, 0, Math.PI * 2);
+        else x.rect(s.x % w, s.y, 2, 10);
+        x.fill();
+      });
+    }
+    if (ks.u) st.py = Math.max(0.52, st.py - 0.006);
+    if (ks.d) st.py = Math.min(0.76, st.py + 0.006);
+    if (ks.l) st.px = Math.max(0.16, st.px - 0.006);
+    if (ks.r) st.px = Math.min(0.84, st.px + 0.006);
+
+    drawPug(w * st.px, h * st.py, 1);
+  }
+
+  pts.forEach(function(p) {
+    p.y -= 1.5; p.l -= 0.025;
+    if (p.l <= 0) { pts.delete(p); return; }
+    x.save(); x.globalAlpha = p.l; x.font = 'bold 17px sans-serif'; x.textAlign = 'center'; x.fillStyle = '#222'; x.fillText(p.t, p.x, p.y); x.restore();
+  });
+  requestAnimationFrame(loop);
+}
+
+document.getElementById('rs').onclick = function() {
+  localStorage.removeItem('mopsSave3');
+  st = { cn: 60, hu: 85, ha: 85, wa: 100, out: false, wi: 0, bowl: foods.at(1), eq: 'none', ownC: new Set(new Array('none')), ownF: new Set(), px: 0.5, py: 0.62, dead: false };
+  document.getElementById('over').style.display = 'none';
+  ui();
+};
+
+rsz(); ui(); loop();
+</script>
+</body>
+</html>
