@@ -1,1 +1,144 @@
 
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Мой Мопс">
+<title>Мой Мопс</title>
+<style>
+*{box-sizing:border-box;user-select:none;-webkit-user-select:none;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif}
+body{margin:0;padding:0;overflow:hidden;background:#1a1a1a;display:flex;justify-content:center;align-items:center;height:100vh}
+#game-container{position:relative;width:100%;max-width:480px;height:100vh;background:#FFF8E7;overflow:hidden;box-shadow:0 0 30px rgba(0,0,0,.8)}
+canvas{display:block;width:100%;height:100%;touch-action:none}
+#top-ui{position:absolute;top:env(safe-area-inset-top,12px);left:12px;right:12px;padding-top:8px;display:flex;flex-direction:column;gap:8px;pointer-events:none;z-index:5}
+.row{display:flex;justify-content:space-between;align-items:center}
+.badge{background:rgba(255,255,255,.92);padding:6px 14px;border-radius:20px;font-weight:700;font-size:14px;box-shadow:0 4px 12px rgba(0,0,0,.15);display:flex;align-items:center;gap:6px;color:#222;pointer-events:auto;cursor:pointer}
+.bars{display:flex;gap:6px;width:100%}
+.bar-box{flex:1;background:rgba(255,255,255,.9);padding:6px 8px;border-radius:12px;box-shadow:0 2px 8px rgba(0,0,0,.12)}
+.bar-label{font-size:11px;font-weight:700;margin-bottom:3px;display:flex;justify-content:space-between;color:#333}
+.bar-bg{width:100%;height:8px;background:#e0e0e0;border-radius:4px;overflow:hidden}
+.bar-fill{height:100%;transition:width .25s,background .25s}
+#hint-pill{position:absolute;top:115px;left:50%;transform:translateX(-50%);background:rgba(0,0,0,.55);color:#fff;padding:5px 14px;border-radius:16px;font-size:12px;pointer-events:none;white-space:nowrap;z-index:5}
+#dpad{position:absolute;bottom:95px;left:16px;width:135px;height:135px;display:none;z-index:5}
+.dpad-btn{position:absolute;width:44px;height:44px;background:rgba(255,255,255,.88);border:2px solid rgba(0,0,0,.15);border-radius:12px;font-size:20px;display:flex;justify-content:center;align-items:center;box-shadow:0 4px 10px rgba(0,0,0,.2);cursor:pointer}
+.dpad-btn:active{background:#ffe082;transform:scale(.92)}
+#btn-up{top:0;left:45px}#btn-down{bottom:0;left:45px}#btn-left{top:45px;left:0}#btn-right{top:45px;right:0}
+#bottom-ui{position:absolute;bottom:env(safe-area-inset-bottom,16px);left:12px;right:12px;padding-bottom:8px;display:flex;justify-content:space-around;gap:8px;z-index:5}
+.btn{flex:1;background:linear-gradient(180deg,#fff,#f2f2f2);border:2px solid #e0e0e0;border-radius:16px;padding:10px 4px;font-size:12px;font-weight:700;color:#333;cursor:pointer;box-shadow:0 4px 12px rgba(0,0,0,.2);display:flex;flex-direction:column;align-items:center;gap:3px}
+.btn:active{transform:scale(.93)}.btn span.icon{font-size:22px}
+#shop-modal{position:absolute;inset:0;background:rgba(0,0,0,.65);display:none;justify-content:center;align-items:flex-end;z-index:15}
+#shop-content{background:#fff;width:100%;border-radius:24px 24px 0 0;padding:20px;max-height:80%;overflow-y:auto;box-shadow:0 -5px 25px rgba(0,0,0,.35)}
+.shop-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;position:sticky;top:0;background:#fff;padding-bottom:8px;border-bottom:1px solid #eee;z-index:2}
+.shop-header h2{margin:0;font-size:20px}.close-btn{background:#eee;border:none;border-radius:50%;width:34px;height:34px;font-size:18px;font-weight:700;cursor:pointer}
+.shop-section{margin-bottom:18px}.shop-section h3{margin:0 0 10px 0;font-size:15px;color:#555}
+.item-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.item-card{border:2px solid #eee;border-radius:14px;padding:10px;text-align:center;background:#fafafa;display:flex;flex-direction:column;justify-content:space-between;gap:6px}
+.item-card.equipped{border-color:#4CAF50;background:#e8f5e9}
+.item-title{font-weight:700;font-size:14px;color:#222}.item-desc{font-size:11px;color:#666}
+.buy-btn{background:#FFA000;border:none;border-radius:10px;padding:7px;font-weight:700;color:#fff;cursor:pointer;font-size:12px}
+.buy-btn.owned{background:#4CAF50}.buy-btn:disabled{background:#ccc;cursor:not-allowed}
+#game-over{position:absolute;inset:0;background:rgba(15,25,45,.94);color:#fff;display:none;flex-direction:column;justify-content:center;align-items:center;text-align:center;padding:28px;z-index:25}
+#game-over h1{font-size:28px;margin-bottom:10px;color:#81D4FA}#game-over p{font-size:16px;margin-bottom:24px;color:#ddd;line-height:1.5}
+#restart-btn{background:#4CAF50;color:#fff;border:none;padding:14px 30px;font-size:18px;font-weight:700;border-radius:16px;cursor:pointer}
+</style>
+</head>
+<body>
+<div id="game-container">
+<canvas id="gameCanvas"></canvas>
+<div id="top-ui">
+  <div class="row">
+    <div class="badge">🪙 <span id="coins-val">60</span></div>
+    <div class="badge" id="weather-badge">☀️ Лето (+25°C)</div>
+  </div>
+  <div class="bars">
+    <div class="bar-box"><div class="bar-label"><span>🍖 Сытость</span><span id="hunger-txt">85%</span></div><div class="bar-bg"><div class="bar-fill" id="hunger-bar" style="width:85%;background:#FF9800"></div></div></div>
+    <div class="bar-box"><div class="bar-label"><span>❤️ Радость</span><span id="happy-txt">85%</span></div><div class="bar-bg"><div class="bar-fill" id="happy-bar" style="width:85%;background:#E91E63"></div></div></div>
+    <div class="bar-box"><div class="bar-label"><span>🌡️ Тепло</span><span id="warmth-txt">100%</span></div><div class="bar-bg"><div class="bar-fill" id="warmth-bar" style="width:100%;background:#03A9F4"></div></div></div>
+  </div>
+</div>
+<div id="hint-pill">Тапай мопса, гладь за ушком или жмякай щёчки!</div>
+<div id="dpad">
+  <div class="dpad-btn" id="btn-up">⬆️</div>
+  <div class="dpad-btn" id="btn-down">⬇️</div>
+  <div class="dpad-btn" id="btn-left">⬅️</div>
+  <div class="dpad-btn" id="btn-right">➡️</div>
+</div>
+<div id="bottom-ui">
+  <button class="btn" id="btn-location"><span class="icon" id="loc-icon">🌳</span><span id="loc-text">На улицу</span></button>
+  <button class="btn" id="btn-feed"><span class="icon">🍖</span><span id="feed-text">Покормить</span></button>
+  <button class="btn" id="btn-shop"><span class="icon">🛍️</span><span>Магазин</span></button>
+</div>
+<div id="shop-modal">
+  <div id="shop-content">
+    <div class="shop-header"><h2>Магазин для мопса</h2><button class="close-btn" id="close-shop">✕</button></div>
+    <div class="shop-section"><h3>🍖 Еда (появляется в миске!)</h3><div class="item-grid" id="food-grid"></div></div>
+    <div class="shop-section"><h3>🧥 Одежда от холода</h3><div class="item-grid" id="clothes-grid"></div></div>
+    <div class="shop-section"><h3>🏠 Мебель и интерьер дома</h3><div class="item-grid" id="furniture-grid"></div></div>
+  </div>
+</div>
+<div id="game-over">
+  <h1>❄️ Мопс замёрз...</h1>
+  <p>Зимой на улице очень холодно! Без тёплой одежды мопс быстро теряет тепло. Обязательно купи ему свитер или пуховик перед зимней прогулкой.</p>
+  <button id="restart-btn">Начать заново</button>
+</div>
+</div>
+<script>
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+
+function resize() {
+  const box = document.getElementById('game-container');
+  canvas.width = box.clientWidth || window.innerWidth;
+  canvas.height = box.clientHeight || window.innerHeight;
+}
+window.addEventListener('resize', resize);
+resize();
+
+const AudioCtx = window.AudioContext || window.webkitAudioContext;
+let audioCtx = null;
+
+function playSound(t) {
+  try {
+    if (!audioCtx && AudioCtx) audioCtx = new AudioCtx();
+    if (!audioCtx) return;
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+    const o = audioCtx.createOscillator();
+    const g = audioCtx.createGain();
+    const n = audioCtx.currentTime;
+    o.connect(g);
+    g.connect(audioCtx.destination);
+    if (t === 'ear') {
+      o.type = 'sine'; o.frequency.setValueAtTime(220, n); o.frequency.linearRampToValueAtTime(340, n + 0.18);
+      g.gain.setValueAtTime(0.18, n); g.gain.exponentialRampToValueAtTime(0.01, n + 0.2);
+      o.start(n); o.stop(n + 0.2);
+    } else if (t === 'cheek') {
+      o.type = 'triangle'; o.frequency.setValueAtTime(300, n); o.frequency.exponentialRampToValueAtTime(520, n + 0.1);
+      o.frequency.exponentialRampToValueAtTime(260, n + 0.18);
+      g.gain.setValueAtTime(0.2, n); g.gain.exponentialRampToValueAtTime(0.01, n + 0.18);
+      o.start(n); o.stop(n + 0.18);
+    } else if (t === 'bark') {
+      o.type = 'sawtooth'; o.frequency.setValueAtTime(380, n); o.frequency.exponentialRampToValueAtTime(190, n + 0.12);
+      g.gain.setValueAtTime(0.14, n); g.gain.exponentialRampToValueAtTime(0.01, n + 0.13);
+      o.start(n); o.stop(n + 0.13);
+    } else if (t === 'eat') {
+      o.type = 'triangle'; o.frequency.setValueAtTime(260, n); o.frequency.setValueAtTime(390, n + 0.09);
+      g.gain.setValueAtTime(0.2, n); g.gain.exponentialRampToValueAtTime(0.01, n + 0.22);
+      o.start(n); o.stop(n + 0.22);
+    } else if (t === 'coin') {
+      o.type = 'sine'; o.frequency.setValueAtTime(880, n); o.frequency.setValueAtTime(1250, n + 0.06);
+      g.gain.setValueAtTime(0.14, n); g.gain.exponentialRampToValueAtTime(0.01, n + 0.18);
+      o.start(n); o.stop(n + 0.18);
+    } else if (t === 'bird') {
+      o.type = 'sine'; o.frequency.setValueAtTime(2100, n); o.frequency.exponentialRampToValueAtTime(2800, n + 0.07);
+      o.frequency.exponentialRampToValueAtTime(2200, n + 0.14);
+      g.gain.setValueAtTime(0.05, n); g.gain.exponentialRampToValueAtTime(0.001, n + 0.15);
+      o.start(n); o.stop(n + 0.15);
+    }
+  } catch (e) {}
+}
+
+const foodCatalog = [
+  { id: 'salad', name: '🥗 Салатик', desc: '+15% сытости', price: 40, saturation: 15, color: '#66BB6A' },
