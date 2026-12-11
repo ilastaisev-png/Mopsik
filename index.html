@@ -85,6 +85,10 @@ canvas{display:block;width:100%;height:100%;touch-action:none}
 </div>
 </div>
 <script>
+window.onerror = function(msg) {
+  document.getElementById('hint-pill').textContent = 'Ошибка: ' + msg;
+};
+
 const canvas = document.getElementById('gameCanvas');
 const ctx = canvas.getContext('2d');
 
@@ -139,5 +143,4 @@ function playSound(t) {
   } catch (e) {}
 }
 
-const foodCatalog = [
-  { id: 'salad', name: '🥗 Салатик', desc: '+15% сытости', price: 40, saturation: 15, color: '#66BB6A' },
+const foodCatalog = new Array(
