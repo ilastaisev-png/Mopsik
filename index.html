@@ -115,3 +115,192 @@ function mkCard(t,d,bt,ow,dis,eq,fn){
 function shop(){
   const fg=document.getElementById('fg'),cg=document.getElementById('cg'),mg=document.getElementById('mg');
   fg.innerHTML='';cg.innerHTML='';mg.innerHTML='';
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+
+function resize() {
+  const box = document.getElementById('game-container');
+  canvas.width = box.clientWidth || window.innerWidth;
+  canvas.height = box.clientHeight || window.innerHeight;
+}
+window.addEventListener('resize', resize);
+resize();
+
+const AudioCtx = window.AudioContext || window.webkitAudioContext;
+let audioCtx = null;
+
+function playSound(t) {
+  try {
+    if (!audioCtx && AudioCtx) audioCtx = new AudioCtx();
+    if (!audioCtx) return;
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+    const o = audioCtx.createOscillator();
+    const g = audioCtx.createGain();
+    const n = audioCtx.currentTime;
+    o.connect(g);
+    g.connect(audioCtx.destination);
+    if (t === 'ear') {
+      o.type = 'sine'; o.frequency.setValueAtTime(220, n); o.frequency.linearRampToValueAtTime(340, n + 0.18);
+      g.gain.setValueAtTime(0.18, n); g.gain.exponentialRampToValueAtTime(0.01, n + 0.2);
+      o.start(n); o.stop(n + 0.2);
+    } else if (t === 'cheek') {
+      o.type = 'triangle'; o.frequency.setValueAtTime(300, n); o.frequency.exponentialRampToValueAtTime(520, n + 0.1);
+      o.frequency.exponentialRampToValueAtTime(260, n + 0.18);
+      g.gain.setValueAtTime(0.2, n); g.gain.exponentialRampToValueAtTime(0.01, n + 0.18);
+      o.start(n); o.stop(n + 0.18);
+    } else if (t === 'bark') {
+      o.type = 'sawtooth'; o.frequency.setValueAtTime(380, n); o.frequency.exponentialRampToValueAtTime(190, n + 0.12);
+      g.gain.setValueAtTime(0.14, n); g.gain.exponentialRampToValueAtTime(0.01, n + 0.13);
+      o.start(n); o.stop(n + 0.13);
+    } else if (t === 'eat') {
+      o.type = 'triangle'; o.frequency.setValueAtTime(260, n); o.frequency.setValueAtTime(390, n + 0.09);
+      g.gain.setValueAtTime(0.2, n); g.gain.exponentialRampToValueAtTime(0.01, n + 0.22);
+      o.start(n); o.stop(n + 0.22);
+    } else if (t === 'coin') {
+      o.type = 'sine'; o.frequency.setValueAtTime(880, n); o.frequency.setValueAtTime(1250, n + 0.06);
+      g.gain.setValueAtTime(0.14, n); g.gain.exponentialRampToValueAtTime(0.01, n + 0.18);
+      o.start(n); o.stop(n + 0.18);
+    } else if (t === 'bird') {
+      o.type = 'sine'; o.frequency.setValueAtTime(2100, n); o.frequency.exponentialRampToValueAtTime(2800, n + 0.07);
+      o.frequency.exponentialRampToValueAtTime(2200, n + 0.14);
+      g.gain.setValueAtTime(0.05, n); g.gain.exponentialRampToValueAtTime(0.001, n + 0.15);
+      o.start(n); o.stop(n + 0.15);
+    }
+  } catch (e) {}
+}
+
+const foodCatalog = new Array(
+  { id: 'salad', name: '🥗 Салатик', desc: '+15% сытости', price: 40, saturation: 15, color: '#66BB6A' },
+  { id: 'dry', name: '🥣 Сухой корм', desc: '+25% сытости', price: 100, saturation: 25, color: '#8D6E63' },
+  { id: 'fish', name: '🐟 Рыба', desc: '+30% сытости', price: 120, saturation: 30, color: '#42A5F5' },
+  { id: 'shrimp', name: '🦐 Креветка', desc: '+35% сытости', price: 140, saturation: 35, color: '#FF7043' },
+  { id: 'wet', name: '🥫 Вкусный влажный корм', desc: '+50% сытости!', price: 200, saturation: 50, color: '#D84315' }
+);
+
+const clothesCatalog = new Array(
+  { id: 'none', name: 'Без одежды', desc: 'Обычный вид', price: 0, warmthBonus: 0, color: null },
+  { id: 'scarf', name: '🧣 Тёплый шарф', desc: 'Защита в прохладу', price: 60, warmthBonus: 0.35, color: '#E53935' },
+  { id: 'sweater', name: '🧶 Вязаный свитер', desc: 'Хорошо согревает', price: 150, warmthBonus: 0.7, color: '#43A047' },
+  { id: 'coat', name: '🧥 Зимний пуховик', desc: 'Защита от любого мороза!', price: 280, warmthBonus: 1.0, color: '#1E88E5' }
+);
+
+const furnitureCatalog = new Array(
+  { id: 'bed', name: '🛏️ Мягкая лежанка', desc: 'Уютный пуфик для сна', price: 90 },
+  { id: 'lamp', name: '🛋️ Торшер', desc: 'Тёплый свет в комнате', price: 130 },
+  { id: 'plant', name: '🪴 Комнатное растение', desc: 'Зелёный уголок дома', price: 80 },
+  { id: 'toybox', name: '🧸 Коробка с игрушками', desc: '+Радость дома', price: 160 }
+);
+
+const weathers = new Array(
+  { name: '☀️ Лето (+25°C)', sky: '#87CEEB', ground: '#7CB342', coldRate: 0 },
+  { name: '🍂 Осень (+9°C)', sky: '#B0BEC5', ground: '#8D6E63', coldRate: 0.35 },
+  { name: '🌧️ Дождь (+4°C)', sky: '#607D8B', ground: '#5D4037', coldRate: 0.65 },
+  { name: '❄️ Зима (-16°C)', sky: '#CFD8DC', ground: '#ECEFF1', coldRate: 1.0 }
+);
+
+let state = {
+  coins: 60, hunger: 85, happy: 85, warmth: 100,
+  outdoor: false, weatherIdx: 0,
+  bowlFood: foodCatalog.at(1),
+  equippedClothes: 'none',
+  ownedClothes: new Set(new Array('none')),
+  ownedFurniture: new Set(),
+  pugX: 0.5, pugY: 0.62, dead: false
+};
+
+let anim = { squash: 0, ear: 0, cheek: 0, blush: 0, tail: 0, time: 0 };
+let particles = new Set();
+let keys = { up: false, down: false, left: false, right: false };
+let snow = new Set();
+for (let i = 0; i < 45; i++) {
+  snow.add({ x: Math.random() * 480, y: Math.random() * 900, r: 2 + Math.random() * 3, s: 1.2 + Math.random() * 2 });
+}
+
+function addParticle(x, y, txt) { particles.add({ x: x, y: y, txt: txt, life: 1 }); }
+
+function updateUI() {
+  document.getElementById('coins-val').textContent = Math.floor(state.coins);
+  document.getElementById('hunger-txt').textContent = Math.round(state.hunger) + '%';
+  document.getElementById('hunger-bar').style.width = state.hunger + '%';
+  document.getElementById('happy-txt').textContent = Math.round(state.happy) + '%';
+  document.getElementById('happy-bar').style.width = state.happy + '%';
+  document.getElementById('warmth-txt').textContent = Math.round(state.warmth) + '%';
+  document.getElementById('warmth-bar').style.width = state.warmth + '%';
+  document.getElementById('weather-badge').textContent = weathers.at(state.weatherIdx).name;
+  document.getElementById('loc-icon').textContent = state.outdoor ? '🏠' : '🌳';
+  document.getElementById('loc-text').textContent = state.outdoor ? 'Домой' : 'На улицу';
+  document.getElementById('dpad').style.display = state.outdoor ? 'block' : 'none';
+  document.getElementById('feed-text').textContent = state.bowlFood ? 'Покормить' : 'Миска пуста';
+}
+
+document.getElementById('weather-badge').onclick = function() {
+  state.weatherIdx = (state.weatherIdx + 1) % weathers.length;
+  updateUI();
+};
+
+setInterval(function() {
+  if (!state.dead) { state.weatherIdx = (state.weatherIdx + 1) % weathers.length; updateUI(); }
+}, 25000);
+
+setInterval(function() {
+  if (state.dead) return;
+  state.hunger = Math.max(0, state.hunger - 0.45);
+  state.happy = Math.max(0, state.happy - 0.3);
+  const w = weathers.at(state.weatherIdx);
+  const cl = clothesCatalog.find(function(c) { return c.id === state.equippedClothes; }) || clothesCatalog.at(0);
+  if (state.outdoor) {
+    const freeze = Math.max(0, w.coldRate - cl.warmthBonus);
+    if (freeze > 0) state.warmth = Math.max(0, state.warmth - freeze * 3.2);
+    else state.warmth = Math.min(100, state.warmth + 1.5);
+    if (Math.random() < 0.22 && w.coldRate < 1) playSound('bird');
+  } else {
+    state.warmth = Math.min(100, state.warmth + 4);
+    if (state.ownedFurniture.has('toybox')) state.happy = Math.min(100, state.happy + 0.2);
+  }
+  if (state.warmth <= 0) { state.dead = true; document.getElementById('game-over').style.display = 'flex'; }
+  updateUI();
+}, 1000);
+
+document.getElementById('btn-location').onclick = function() {
+  state.outdoor = !state.outdoor; state.pugX = 0.5; state.pugY = 0.62;
+  document.getElementById('hint-pill').textContent = state.outdoor ? 'Гуляй стрелками! Следи за теплом!' : 'Тапай мопса, гладь за ушком или жмякай щёчки!';
+  updateUI();
+};
+
+document.getElementById('btn-feed').onclick = function() {
+  if (state.outdoor) { document.getElementById('hint-pill').textContent = 'Миска с едой стоит дома!'; return; }
+  if (!state.bowlFood) { document.getElementById('hint-pill').textContent = 'В миске пусто! Купи еду в магазине.'; return; }
+  const food = state.bowlFood;
+  state.hunger = Math.min(100, state.hunger + food.saturation);
+  state.happy = Math.min(100, state.happy + 6);
+  state.bowlFood = null; anim.squash = 1; anim.tail = 1;
+  playSound('eat');
+  addParticle(canvas.width * state.pugX, canvas.height * state.pugY - 60, '😋 +' + food.saturation + '%');
+  updateUI();
+};
+
+function makeCard(title, desc, btnText, isOwned, isDisabled, isEquipped, onClick) {
+  const card = document.createElement('div');
+  card.className = 'item-card' + (isEquipped ? ' equipped' : '');
+  const t = document.createElement('div'); t.className = 'item-title'; t.textContent = title;
+  const d = document.createElement('div'); d.className = 'item-desc'; d.textContent = desc;
+  const b = document.createElement('button'); b.className = 'buy-btn' + (isOwned ? ' owned' : '');
+  b.textContent = btnText; b.disabled = isDisabled; b.onclick = onClick;
+  card.appendChild(t); card.appendChild(d); card.appendChild(b);
+  return card;
+}
+
+const shopModal = document.getElementById('shop-modal');
+function renderShop() {
+  const fg = document.getElementById('food-grid'), cg = document.getElementById('clothes-grid'), fug = document.getElementById('furniture-grid');
+  fg.innerHTML = ''; cg.innerHTML = ''; fug.innerHTML = '';
+  foodCatalog.forEach(function(f) {
+    const hasBowl = !!state.bowlFood;
+    fg.appendChild(makeCard(f.name, f.desc, hasBowl ? 'Миска полна' : '🪙 ' + f.price, false, state.coins < f.price || hasBowl, false, function() {
+      if (state.coins >= f.price && !state.bowlFood) { state.coins -= f.price; state.bowlFood = f; playSound('coin'); updateUI(); renderShop(); }
+    }));
+  });
+  clothesCatalog.forEach(function(c) {
+    const owned = state.ownedClothes.has(c.id), eq = state.equippedClothes === c.id;
+    cg.appendChild(makeCard(c.name, c.desc, eq ? 'Надето' : owned ? 'Надеть' : '🪙 ' + c.price, owned, !owned && state.coins < c.price, eq, function() {
+      if (owned) state.equippedClothes = c.id;
