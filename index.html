@@ -39,8 +39,6 @@
     height: 100%;
     touch-action: none;
   }
-
-  /* Верхняя панель */
   #top-ui {
     position: absolute;
     top: env(safe-area-inset-top, 12px);
@@ -100,8 +98,6 @@
     height: 100%;
     transition: width 0.25s, background 0.25s;
   }
-
-  /* Подсказка */
   #hint-pill {
     position: absolute;
     top: 115px;
@@ -115,8 +111,6 @@
     pointer-events: none;
     white-space: nowrap;
   }
-
-  /* Стрелки управления на улице */
   #dpad {
     position: absolute;
     bottom: 95px;
@@ -148,8 +142,6 @@
   #btn-down { bottom: 0; left: 45px; }
   #btn-left { top: 45px; left: 0; }
   #btn-right { top: 45px; right: 0; }
-
-  /* Нижняя панель кнопок */
   #bottom-ui {
     position: absolute;
     bottom: env(safe-area-inset-bottom, 16px);
@@ -176,7 +168,6 @@
     flex-direction: column;
     align-items: center;
     gap: 3px;
-    transition: transform 0.1s;
   }
   .btn:active {
     transform: scale(0.93);
@@ -184,8 +175,6 @@
   .btn span.icon {
     font-size: 22px;
   }
-
-  /* Магазин */
   #shop-modal {
     position: absolute;
     inset: 0;
@@ -283,8 +272,6 @@
     background: #ccc;
     cursor: not-allowed;
   }
-
-  /* Экран проигрыша */
   #game-over {
     position: absolute;
     inset: 0;
@@ -318,7 +305,6 @@
     font-weight: bold;
     border-radius: 16px;
     cursor: pointer;
-    box-shadow: 0 4px 15px rgba(76, 175, 80, 0.4);
   }
 </style>
 </head>
@@ -369,17 +355,14 @@
         <h2>Магазин для мопса</h2>
         <button class="close-btn" id="close-shop">✕</button>
       </div>
-
       <div class="shop-section">
         <h3>🍖 Еда (появляется в миске!)</h3>
         <div class="item-grid" id="food-grid"></div>
       </div>
-
       <div class="shop-section">
         <h3>🧥 Одежда от холода</h3>
         <div class="item-grid" id="clothes-grid"></div>
       </div>
-
       <div class="shop-section">
         <h3>🏠 Мебель и интерьер дома</h3>
         <div class="item-grid" id="furniture-grid"></div>
@@ -405,7 +388,6 @@ function resize() {
 window.addEventListener('resize', resize);
 resize();
 
-// Звуковой движок (Web Audio API)
 const AudioCtx = window.AudioContext || window.webkitAudioContext;
 let audioCtx = null;
 
@@ -418,3 +400,12 @@ function playSound(type) {
   try {
     ensureAudio();
     const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+    const now = audioCtx.currentTime;
+
+    if (type === 'ear') {
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(220, now);
+      osc.frequency.linearRampToValueAtTime(340, now + 0.18);
